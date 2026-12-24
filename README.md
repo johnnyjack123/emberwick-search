@@ -32,12 +32,32 @@ on-device AI runtime. This plugin asks it and shows what it finds.
 - Note: every Obsidian plugin runs inside `Obsidian.exe`, so another plugin could introduce itself
   to the runtime under the same name. Install only plugins you trust.
 
+## Disclosures
+
+As Obsidian's developer policies ask, here is everything the plugin does outside Obsidian's API:
+
+- **Starts an external program.** When a search needs the runtime and it isn't running, the plugin
+  starts it in the background, the program its installer registered under
+  `HKCU\Software\Emberwick\Runtime`. To find it, the plugin runs Windows' own `reg.exe` (or
+  PowerShell, for a path with non-ASCII characters) and, when no pipe name is registered,
+  `whoami.exe /user`, whose account ID is part of the pipe name. All three are started from
+  `System32` by full path, without a window. The plugin never
+  downloads, installs or updates anything.
+- **Local connection only.** It talks to the runtime over a Windows named pipe on this computer.
+  No network use, no telemetry, no account, no payment, no ads.
+- **Files.** The plugin itself reads and writes no files beyond its own settings, which Obsidian
+  stores. The runtime, a separate program, reads the notes of your vault only after you confirm its
+  consent dialog, and keeps its search index on your computer in `%LOCALAPPDATA%\Emberwick\index\`,
+  outside the vault, so nothing is added to your vault.
+
 ## Installation
 
 Until the plugin is in the community directory, install it by hand:
 
-1. `npm install` and `npm run build` (Node.js 22.18+).
-2. Copy `main.js`, `manifest.json` and `styles.css` to
+1. Download `main.js`, `manifest.json` and `styles.css` from the
+   [latest release](https://github.com/johnnyjack123/emberwick-search/releases/latest), or build
+   them with `npm install` and `npm run build` (Node.js 22.18+).
+2. Copy the three files to
    `<your vault>/.obsidian/plugins/emberwick-search/`.
 3. Enable **Emberwick Search** under *Settings → Community plugins*.
 4. Type a few words in the search pane, share the vault and confirm the runtime's dialog. The dialog
@@ -57,6 +77,7 @@ Until the plugin is in the community directory, install it by hand:
 ```sh
 npm install
 npm test        # unit tests and a fake runtime on a test pipe
+npm run lint    # Obsidian's lint rules, as the community review runs them
 npm run dev     # rebuild main.js on change
 ```
 
