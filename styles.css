@@ -220,15 +220,16 @@
 }
 
 /* Settings */
-.ews-settings-status {
+.ews-settings-status .setting-item-description {
   display: flex;
   flex-direction: column;
   gap: var(--size-2-2);
-  padding: var(--size-4-2) 0;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
 }
 
-.ews-privacy {
-  padding-top: var(--size-4-2);
+.ews-slider-value {
+  min-width: 3em;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }

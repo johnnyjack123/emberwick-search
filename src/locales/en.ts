@@ -60,6 +60,7 @@ export default {
   settingsMinScore: 'Minimum similarity',
   settingsMinScoreDesc: 'Hide matches below this similarity (0 to 1). How high good matches score depends on the model.',
   settingsStatus: 'Status',
+  settingsPrivacyName: 'Privacy',
   settingsPrivacy:
     'Everything stays on this computer: the search runs in {runtime}, without network access. You can revoke the sharing in {runtime} under “Access”.',
   statusChecking: 'Checking…',

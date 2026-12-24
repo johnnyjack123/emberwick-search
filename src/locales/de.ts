@@ -65,6 +65,7 @@ const de: Record<keyof typeof en, string> = {
   settingsMinScoreDesc:
     'Treffer mit geringerer Ähnlichkeit ausblenden (0 bis 1). Wie hoch gute Treffer liegen, hängt vom Modell ab.',
   settingsStatus: 'Status',
+  settingsPrivacyName: 'Datenschutz',
   settingsPrivacy:
     'Alles bleibt auf diesem Rechner: Die Suche läuft in {runtime}, ohne Netzwerk. Eine Freigabe lässt sich in {runtime} unter „Freigaben“ wieder entziehen.',
   statusChecking: 'Wird geprüft …',

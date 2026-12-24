@@ -1,7 +1,7 @@
-import { type App, Notice, PluginSettingTab, Setting, debounce } from 'obsidian';
+import { type App, Notice, PluginSettingTab, Setting, type SettingDefinitionItem, debounce } from 'obsidian';
 
-import { CSS_PREFIX } from '../constants.ts';
-import { type StringKey, formatTime, t } from '../i18n.ts';
+import { CSS_PREFIX, RUNTIME_DISPLAY_NAME } from '../constants.ts';
+import { type StringKey, formatNumber, formatTime, t } from '../i18n.ts';
 import type { SemanticService } from '../service.ts';
 import { MAX_RESULTS_RANGE, type EmberwickSearchSettings, type SectionPosition } from '../settings.ts';
 import { isWithin } from '../paths.ts';
@@ -47,13 +47,16 @@ const PROBLEM_KEYS: Record<RuntimeProblem, StringKey> = {
 
 /**
  * The plugin's settings: the section in the search pane, the number and minimum score of
- * matches, and a status line for runtime, sharing and index.
+ * matches, and a status row for runtime, sharing and index.
+ *
+ * Obsidian 1.13 and later build the tab from {@link getSettingDefinitions}, which also puts
+ * the settings into Obsidian's settings search; older versions call {@link display}. Both
+ * build every row with the same methods, so the two cannot drift apart.
  */
 export class EmberwickSettingTab extends PluginSettingTab {
   private readonly host: SettingsHost;
-  private statusEl: HTMLElement | null = null;
-  private actionsEl: HTMLElement | null = null;
-  private cleanups: (() => void)[] = [];
+  private readonly cleanups = new Set<() => void>();
+  private redrawStatus: (() => void) | null = null;
   private readonly rerunLater = debounce(() => this.host.rerunSearches(), 400, true);
 
   /**
@@ -66,15 +69,70 @@ export class EmberwickSettingTab extends PluginSettingTab {
     this.host = host;
   }
 
-  /** Builds the tab and starts showing the live status. */
+  /**
+   * The rows for Obsidian 1.13 and later. Each row renders itself, because every change has
+   * side effects beyond saving the value.
+   *
+   * @returns The settings, then the status group.
+   */
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        name: t('settingsShowInSearch'),
+        desc: t('settingsShowInSearchDesc'),
+        render: (row) => this.showInSearchRow(row),
+      },
+      { name: t('settingsPosition'), desc: t('settingsPositionDesc'), render: (row) => this.positionRow(row) },
+      {
+        name: t('settingsMaxResults'),
+        desc: t('settingsMaxResultsDesc'),
+        render: (row) => this.maxResultsRow(row, false),
+      },
+      {
+        name: t('settingsMinScore'),
+        desc: t('settingsMinScoreDesc'),
+        render: (row) => this.minScoreRow(row, false),
+      },
+      {
+        type: 'group',
+        heading: t('settingsStatus'),
+        items: [
+          { name: RUNTIME_DISPLAY_NAME, render: (row) => this.statusRow(row) },
+          { name: t('settingsPrivacyName'), desc: t('settingsPrivacy') },
+        ],
+      },
+    ];
+  }
+
+  /** Builds the tab on Obsidian before 1.13, which has no setting definitions. */
   override display(): void {
     this.stopUpdates();
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.addClass(`${CSS_PREFIX}-settings`);
-    const s = this.host.getSettings();
+    this.showInSearchRow(new Setting(containerEl));
+    this.positionRow(new Setting(containerEl));
+    this.maxResultsRow(new Setting(containerEl), true);
+    this.minScoreRow(new Setting(containerEl), true);
+    new Setting(containerEl).setName(t('settingsStatus')).setHeading();
+    this.statusRow(new Setting(containerEl));
+    new Setting(containerEl).setName(t('settingsPrivacyName')).setDesc(t('settingsPrivacy'));
+  }
 
-    new Setting(containerEl)
+  /** Stops the live status when the tab closes. */
+  override hide(): void {
+    this.stopUpdates();
+    super.hide();
+  }
+
+  private stopUpdates(): void {
+    for (const cleanup of [...this.cleanups]) {
+      cleanup();
+    }
+  }
+
+  private showInSearchRow(row: Setting): void {
+    const s = this.host.getSettings();
+    row
       .setName(t('settingsShowInSearch'))
       .setDesc(t('settingsShowInSearchDesc'))
       .addToggle((toggle) =>
@@ -82,11 +140,14 @@ export class EmberwickSettingTab extends PluginSettingTab {
           s.showInSearchView = value;
           await this.host.saveSettings();
           this.host.applySearchViewSetting();
-          this.renderStatus();
+          this.redrawStatus?.();
         }),
       );
+  }
 
-    new Setting(containerEl)
+  private positionRow(row: Setting): void {
+    const s = this.host.getSettings();
+    row
       .setName(t('settingsPosition'))
       .setDesc(t('settingsPositionDesc'))
       .addDropdown((dropdown) =>
@@ -100,68 +161,76 @@ export class EmberwickSettingTab extends PluginSettingTab {
             this.host.applyPosition();
           }),
       );
+  }
 
-    new Setting(containerEl)
-      .setName(t('settingsMaxResults'))
-      .setDesc(t('settingsMaxResultsDesc'))
-      .addSlider((slider) =>
-        slider
-          .setLimits(MAX_RESULTS_RANGE.min, MAX_RESULTS_RANGE.max, 1)
-          .setValue(s.maxResults)
-          .setDynamicTooltip()
-          .onChange(async (value) => {
-            s.maxResults = value;
-            await this.host.saveSettings();
-            this.rerunLater();
-          }),
-      );
+  /** `legacy`: Obsidian before 1.13 shows no slider value of its own. */
+  private maxResultsRow(row: Setting, legacy: boolean): void {
+    const s = this.host.getSettings();
+    row.setName(t('settingsMaxResults')).setDesc(t('settingsMaxResultsDesc'));
+    const show = this.sliderValue(row, legacy, String(s.maxResults));
+    row.addSlider((slider) =>
+      slider
+        .setLimits(MAX_RESULTS_RANGE.min, MAX_RESULTS_RANGE.max, 1)
+        .setValue(s.maxResults)
+        .onChange(async (value) => {
+          s.maxResults = value;
+          show(String(value));
+          await this.host.saveSettings();
+          this.rerunLater();
+        }),
+    );
+  }
 
-    new Setting(containerEl)
-      .setName(t('settingsMinScore'))
-      .setDesc(t('settingsMinScoreDesc'))
-      .addSlider((slider) =>
-        slider
-          .setLimits(0, 1, 0.05)
-          .setValue(s.minScore)
-          .setDynamicTooltip()
-          .onChange(async (value) => {
-            s.minScore = value;
-            await this.host.saveSettings();
-            this.rerunLater();
-          }),
-      );
+  /** `legacy`: Obsidian before 1.13 shows no slider value of its own. */
+  private minScoreRow(row: Setting, legacy: boolean): void {
+    const s = this.host.getSettings();
+    row.setName(t('settingsMinScore')).setDesc(t('settingsMinScoreDesc'));
+    const show = this.sliderValue(row, legacy, formatNumber(s.minScore, 2));
+    row.addSlider((slider) =>
+      slider
+        .setLimits(0, 1, 0.05)
+        .setValue(s.minScore)
+        .onChange(async (value) => {
+          s.minScore = value;
+          show(formatNumber(value, 2));
+          await this.host.saveSettings();
+          this.rerunLater();
+        }),
+    );
+  }
 
-    new Setting(containerEl).setName(t('settingsStatus')).setHeading();
-    this.statusEl = containerEl.createDiv({ cls: `${CSS_PREFIX}-settings-status` });
-    this.actionsEl = containerEl.createDiv();
-    containerEl.createDiv({ cls: ['setting-item-description', `${CSS_PREFIX}-privacy`], text: t('settingsPrivacy') });
+  /** A label with the slider's value where Obsidian shows none; returns its updater. */
+  private sliderValue(row: Setting, legacy: boolean, text: string): (text: string) => void {
+    if (!legacy) {
+      return () => undefined;
+    }
+    const label = row.controlEl.createSpan({ cls: `${CSS_PREFIX}-slider-value`, text });
+    return (value) => label.setText(value);
+  }
 
-    this.cleanups.push(this.host.service.subscribe(() => this.renderStatus()));
-    this.cleanups.push(this.host.service.watch());
-    this.renderStatus();
+  /** The live status of runtime, sharing, index and search integration, with its actions. */
+  private statusRow(row: Setting): () => void {
+    row.setName(RUNTIME_DISPLAY_NAME);
+    row.settingEl.addClass(`${CSS_PREFIX}-settings-status`);
+    const redraw = (): void => this.renderStatus(row);
+    const stops = [this.host.service.subscribe(redraw), this.host.service.watch()];
+    const stop = (): void => {
+      for (const release of stops.splice(0)) {
+        release();
+      }
+      this.cleanups.delete(stop);
+      if (this.redrawStatus === redraw) {
+        this.redrawStatus = null;
+      }
+    };
+    this.cleanups.add(stop);
+    this.redrawStatus = redraw;
+    redraw();
     void this.host.service.refreshStatus();
+    return stop;
   }
 
-  /** Stops the live status when the tab closes. */
-  override hide(): void {
-    this.stopUpdates();
-    super.hide();
-  }
-
-  private stopUpdates(): void {
-    for (const cleanup of this.cleanups.splice(0)) {
-      cleanup();
-    }
-  }
-
-  private renderStatus(): void {
-    const el = this.statusEl;
-    const actions = this.actionsEl;
-    if (el === null || actions === null) {
-      return;
-    }
-    el.empty();
-    actions.empty();
+  private renderStatus(row: Setting): void {
     const { state, share } = this.host.service.snapshot;
     const lines: string[] = [];
     let shareable = false;
@@ -197,11 +266,13 @@ export class EmberwickSettingTab extends PluginSettingTab {
       lines.push(t('waitingConsent'));
     }
     lines.push(this.hookLine(this.host.hookStatus()));
-    for (const line of lines) {
-      el.createDiv({ text: line });
-    }
 
-    const row = new Setting(actions).addButton((button) =>
+    row.descEl.empty();
+    for (const line of lines) {
+      row.descEl.createDiv({ text: line });
+    }
+    row.clear();
+    row.addButton((button) =>
       button.setButtonText(t('refreshButton')).onClick(() => {
         this.host.resetRuntimeLookup();
         void this.host.service.refreshStatus();
