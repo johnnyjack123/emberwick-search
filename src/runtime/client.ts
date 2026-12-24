@@ -1,4 +1,4 @@
-import { connect, type Socket } from 'node:net';
+import { connect, type Socket } from 'net';
 
 import {
   CONNECT_RETRY_MS,

@@ -1,5 +1,5 @@
-import { execFile, spawn } from 'node:child_process';
-import { dirname, join } from 'node:path';
+import { execFile, spawn } from 'child_process';
+import { dirname, join } from 'path';
 
 import {
   ENV_RUNTIME_EXE,

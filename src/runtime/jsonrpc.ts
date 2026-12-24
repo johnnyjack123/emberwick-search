@@ -5,6 +5,7 @@
 
 /** An answer to a request, matched by `id`. */
 export interface RpcResponse {
+  /** Discriminates the message type. */
   kind: 'response';
   /** The request's id; null when the runtime could not parse the request at all. */
   id: number | string | null;
@@ -16,6 +17,7 @@ export interface RpcResponse {
 
 /** A message the runtime sent without being asked, e.g. `index.progress`. */
 export interface RpcNotification {
+  /** Discriminates the message type. */
   kind: 'notification';
   /** Notification name. */
   method: string;
@@ -25,6 +27,7 @@ export interface RpcNotification {
 
 /** A line that is neither, e.g. invalid JSON. */
 export interface RpcInvalid {
+  /** Discriminates the message type. */
   kind: 'invalid';
   /** Why the line was rejected, for logs. */
   reason: string;
