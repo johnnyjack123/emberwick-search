@@ -1,6 +1,6 @@
 {
   "name": "emberwick-search",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Adds semantic matches from the local Emberwick Runtime to the search pane.",
   "private": true,
   "type": "module",

@@ -17,7 +17,7 @@ on-device AI runtime. This plugin asks it and shows what it finds.
 
 ## Requirements
 
-- Obsidian 1.5+ on desktop, **Windows** only for now.
+- Obsidian 1.13+ on desktop, **Windows** only for now.
 - Emberwick Runtime with the semantic search module and an embedding model. Without it, the plugin
   shows a short hint and Obsidian's search works as usual.
 

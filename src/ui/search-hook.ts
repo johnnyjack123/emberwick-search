@@ -195,9 +195,9 @@ export class SearchViewHook {
     }
   }
 
-  /** The leaf's view once Obsidian has really loaded it (leaves load lazily since 1.7). */
+  /** The leaf's view once Obsidian has really loaded it; leaves load lazily. */
   private loadedView(leaf: WorkspaceLeaf): View | null {
-    if ((leaf as { isDeferred?: unknown }).isDeferred === true) {
+    if (leaf.isDeferred) {
       return null;
     }
     const view = leaf.view;

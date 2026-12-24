@@ -47,11 +47,8 @@ const PROBLEM_KEYS: Record<RuntimeProblem, StringKey> = {
 
 /**
  * The plugin's settings: the section in the search pane, the number and minimum score of
- * matches, and a status row for runtime, sharing and index.
- *
- * Obsidian 1.13 and later build the tab from {@link getSettingDefinitions}, which also puts
- * the settings into Obsidian's settings search; older versions call {@link display}. Both
- * build every row with the same methods, so the two cannot drift apart.
+ * matches, and a status row for runtime, sharing and index. Obsidian builds the tab from
+ * {@link getSettingDefinitions}, which also puts the settings into its settings search.
  */
 export class EmberwickSettingTab extends PluginSettingTab {
   private readonly host: SettingsHost;
@@ -70,8 +67,8 @@ export class EmberwickSettingTab extends PluginSettingTab {
   }
 
   /**
-   * The rows for Obsidian 1.13 and later. Each row renders itself, because every change has
-   * side effects beyond saving the value.
+   * The rows of the tab. Each row renders itself, because every change has side effects
+   * beyond saving the value.
    *
    * @returns The settings, then the status group.
    */
@@ -86,12 +83,12 @@ export class EmberwickSettingTab extends PluginSettingTab {
       {
         name: t('settingsMaxResults'),
         desc: t('settingsMaxResultsDesc'),
-        render: (row) => this.maxResultsRow(row, false),
+        render: (row) => this.maxResultsRow(row),
       },
       {
         name: t('settingsMinScore'),
         desc: t('settingsMinScoreDesc'),
-        render: (row) => this.minScoreRow(row, false),
+        render: (row) => this.minScoreRow(row),
       },
       {
         type: 'group',
@@ -102,20 +99,6 @@ export class EmberwickSettingTab extends PluginSettingTab {
         ],
       },
     ];
-  }
-
-  /** Builds the tab on Obsidian before 1.13, which has no setting definitions. */
-  override display(): void {
-    this.stopUpdates();
-    const { containerEl } = this;
-    containerEl.empty();
-    this.showInSearchRow(new Setting(containerEl));
-    this.positionRow(new Setting(containerEl));
-    this.maxResultsRow(new Setting(containerEl), true);
-    this.minScoreRow(new Setting(containerEl), true);
-    new Setting(containerEl).setName(t('settingsStatus')).setHeading();
-    this.statusRow(new Setting(containerEl));
-    new Setting(containerEl).setName(t('settingsPrivacyName')).setDesc(t('settingsPrivacy'));
   }
 
   /** Stops the live status when the tab closes. */
@@ -163,49 +146,35 @@ export class EmberwickSettingTab extends PluginSettingTab {
       );
   }
 
-  /** `legacy`: Obsidian before 1.13 shows no slider value of its own. */
-  private maxResultsRow(row: Setting, legacy: boolean): void {
+  private maxResultsRow(row: Setting): void {
     const s = this.host.getSettings();
     row.setName(t('settingsMaxResults')).setDesc(t('settingsMaxResultsDesc'));
-    const show = this.sliderValue(row, legacy, String(s.maxResults));
     row.addSlider((slider) =>
       slider
         .setLimits(MAX_RESULTS_RANGE.min, MAX_RESULTS_RANGE.max, 1)
         .setValue(s.maxResults)
         .onChange(async (value) => {
           s.maxResults = value;
-          show(String(value));
           await this.host.saveSettings();
           this.rerunLater();
         }),
     );
   }
 
-  /** `legacy`: Obsidian before 1.13 shows no slider value of its own. */
-  private minScoreRow(row: Setting, legacy: boolean): void {
+  private minScoreRow(row: Setting): void {
     const s = this.host.getSettings();
     row.setName(t('settingsMinScore')).setDesc(t('settingsMinScoreDesc'));
-    const show = this.sliderValue(row, legacy, formatNumber(s.minScore, 2));
     row.addSlider((slider) =>
       slider
         .setLimits(0, 1, 0.05)
         .setValue(s.minScore)
+        .setDisplayFormat((value) => formatNumber(value, 2))
         .onChange(async (value) => {
           s.minScore = value;
-          show(formatNumber(value, 2));
           await this.host.saveSettings();
           this.rerunLater();
         }),
     );
-  }
-
-  /** A label with the slider's value where Obsidian shows none; returns its updater. */
-  private sliderValue(row: Setting, legacy: boolean, text: string): (text: string) => void {
-    if (!legacy) {
-      return () => undefined;
-    }
-    const label = row.controlEl.createSpan({ cls: `${CSS_PREFIX}-slider-value`, text });
-    return (value) => label.setText(value);
   }
 
   /** The live status of runtime, sharing, index and search integration, with its actions. */

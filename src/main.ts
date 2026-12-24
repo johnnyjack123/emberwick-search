@@ -7,7 +7,6 @@ import {
   type WorkspaceLeaf,
   getLanguage,
   normalizePath,
-  requireApiVersion,
 } from 'obsidian';
 
 import { PLUGIN_ID, PLUGIN_NAME, RUNTIME_CLIENT_NAME, SIDEBAR_VIEW_TYPE } from './constants.ts';
@@ -20,17 +19,6 @@ import type { PanelHost } from './ui/panel.ts';
 import { type HookStatus, SearchViewHook } from './ui/search-hook.ts';
 import { EmberwickSettingTab, type SettingsHost } from './ui/settings-tab.ts';
 import { SemanticSearchModal, SemanticSidebarView, VIEW_ICON } from './ui/views.ts';
-
-/**
- * Obsidian's display language. Versions before 1.8.7 have no API for it and keep it in local
- * storage, where English is stored as no value at all.
- */
-function obsidianLanguage(): string | null {
-  if (requireApiVersion('1.8.7')) {
-    return getLanguage();
-  }
-  return window.localStorage.getItem('language');
-}
 
 /**
  * Entry point of the plugin: semantic matches from the local runtime in Obsidian's search
@@ -47,7 +35,7 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
 
   /** Wires everything up; the runtime is only contacted once a search needs it. */
   override async onload(): Promise<void> {
-    setLanguage(detectLanguage(obsidianLanguage));
+    setLanguage(detectLanguage(getLanguage));
     this.settingsData = normalizeSettings(await this.loadData());
 
     this.locator = new RuntimeLocator();

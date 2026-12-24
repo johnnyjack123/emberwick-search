@@ -225,11 +225,3 @@
   flex-direction: column;
   gap: var(--size-2-2);
 }
-
-.ews-slider-value {
-  min-width: 3em;
-  color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  font-variant-numeric: tabular-nums;
-  text-align: end;
-}
