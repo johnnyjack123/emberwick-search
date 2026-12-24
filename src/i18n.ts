@@ -17,7 +17,6 @@ const en = {
   collapse: 'Collapse',
   expand: 'Expand',
   scoreLabel: 'Similarity {score}',
-  openHint: 'Click to open, Ctrl+click for a new tab',
 
   notShared: "This vault isn't shared for semantic search yet.",
   partiallyShared: 'Only parts of this vault are shared for semantic search.',
@@ -99,7 +98,6 @@ const de: Record<StringKey, string> = {
   collapse: 'Einklappen',
   expand: 'Ausklappen',
   scoreLabel: 'Ähnlichkeit {score}',
-  openHint: 'Klicken zum Öffnen, Strg+Klick für einen neuen Tab',
 
   notShared: 'Dieser Tresor ist für die semantische Suche noch nicht freigegeben.',
   partiallyShared: 'Nur Teile dieses Tresors sind für die semantische Suche freigegeben.',
