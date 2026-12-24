@@ -39,7 +39,7 @@ function run(file: string, args: string[]): Promise<Buffer> {
       { encoding: 'buffer', windowsHide: true, timeout: 10_000, maxBuffer: 1024 * 1024 },
       (error, stdout) => {
         if (error) {
-          reject(error);
+          reject(error instanceof Error ? error : new Error(error.message));
         } else {
           resolve(stdout);
         }

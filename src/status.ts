@@ -84,7 +84,7 @@ export const NOT_SHARED: VaultStatus = Object.freeze({
   syncedAt: null,
   sharedPaths: [],
   indexIds: [],
-}) as VaultStatus;
+});
 
 /**
  * Works out from `index.list` whether and how the vault is shared and how far its index is.
