@@ -161,10 +161,23 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
   private resolveVaultPath(path: string): string | null {
     const normalized = normalizePath(path);
     const direct = this.app.vault.getAbstractFileByPath(normalized);
-    if (direct instanceof TFile) {
-      return direct.path;
-    }
     const lower = normalized.toLowerCase();
-    return this.app.vault.getFiles().find((f) => f.path.toLowerCase() === lower)?.path ?? null;
+    const file =
+      direct instanceof TFile ? direct : this.app.vault.getFiles().find((f) => f.path.toLowerCase() === lower);
+    return file !== undefined && this.canOpen(file) ? file.path : null;
+  }
+
+  /**
+   * Whether Obsidian has a view for the file. The runtime also indexes `.txt` and
+   * `.markdown`, which Obsidian only opens when another plugin registered them; the check
+   * uses the internal view registry when it exists and accepts only Markdown otherwise.
+   */
+  private canOpen(file: TFile): boolean {
+    if (file.extension === 'md') {
+      return true;
+    }
+    const registry = (this.app as unknown as { viewRegistry?: { getTypeByExtension?: unknown } }).viewRegistry;
+    const lookup = registry?.getTypeByExtension;
+    return typeof lookup === 'function' && Boolean(lookup.call(registry, file.extension));
   }
 }
