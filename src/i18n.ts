@@ -20,13 +20,13 @@ const BUILT_IN_VARS: Readonly<Record<string, string>> = {
 let current: Lang = 'en';
 
 /**
- * Picks the language from Obsidian's own setting, which it keeps in `localStorage` under
- * `language` (absent for English).
+ * Maps Obsidian's language setting to one of the plugin's languages.
  *
- * @param read - Reads the stored value; defaults to `localStorage`. Errors count as absent.
+ * @param read - Reads Obsidian's language code, e.g. `de` or `en-GB`; null when unknown.
+ *   Errors count as unknown.
  * @returns `de` for any German variant, otherwise `en`.
  */
-export function detectLanguage(read: () => string | null = readObsidianLanguage): Lang {
+export function detectLanguage(read: () => string | null): Lang {
   let value: string | null = null;
   try {
     value = read();
@@ -34,12 +34,6 @@ export function detectLanguage(read: () => string | null = readObsidianLanguage)
     value = null;
   }
   return value !== null && value.toLowerCase().startsWith('de') ? 'de' : 'en';
-}
-
-/** Obsidian's language setting, or null outside a browser context. */
-function readObsidianLanguage(): string | null {
-  const storage = (globalThis as { localStorage?: Storage }).localStorage;
-  return storage ? storage.getItem('language') : null;
 }
 
 /**
