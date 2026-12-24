@@ -87,3 +87,5 @@ runtime's [`docs/runtime-api.md`](https://github.com/johnnyjack123/emberwick/blo
 ## License
 
 MIT OR Apache-2.0, at your option: [LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE).
+
+The release bundles [monkey-around](https://github.com/pjeby/monkey-around) by PJ Eby (ISC license).
