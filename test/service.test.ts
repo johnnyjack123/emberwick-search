@@ -6,7 +6,7 @@ import './window-shim.ts';
 import { RUNTIME_CLIENT_NAME, SYNC_POLL_MS } from '../src/constants.ts';
 import { RuntimeClient } from '../src/runtime/client.ts';
 import { RpcCode, RuntimeError } from '../src/runtime/errors.ts';
-import { type RuntimeLike, SemanticService, type VaultAccess } from '../src/service.ts';
+import { type RuntimeLike, SemanticService, type VaultAccess, problemFromError } from '../src/service.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
 import { FakeRpcError, startFakeRuntime } from './fake-runtime.ts';
 
@@ -20,6 +20,8 @@ class ScriptedRuntime implements RuntimeLike {
   hello: unknown = { version: '0.2.0', modules: { index: { state: 'idle' }, embed: { state: 'idle' } } };
   readonly calls: { method: string; params: Record<string, unknown> }[] = [];
   readonly handlers: Record<string, Handler>;
+  /** Whether `allowStart` was called. */
+  startAllowed = false;
   private readonly listeners = new Map<string, Set<(params: unknown) => void>>();
 
   constructor(handlers: Record<string, Handler>) {
@@ -50,6 +52,10 @@ class ScriptedRuntime implements RuntimeLike {
 
   methods(): string[] {
     return this.calls.map((c) => c.method);
+  }
+
+  allowStart(): void {
+    this.startAllowed = true;
   }
 }
 
@@ -128,12 +134,12 @@ describe('SemanticService', () => {
   it('explains a missing runtime and a missing model', async () => {
     const missing = new ScriptedRuntime({
       'index.list': () => {
-        throw new RuntimeError('not-installed', 'nothing registered');
+        throw new RuntimeError('not-running', 'pipe missing');
       },
     });
     assert.deepEqual(await serviceFor(missing).search('Brot backen'), {
       kind: 'problem',
-      problem: 'not-installed',
+      problem: 'not-running',
       detail: null,
     });
 
@@ -142,6 +148,34 @@ describe('SemanticService', () => {
     const outcome = await serviceFor(noModel).search('Brot backen');
     assert.equal(outcome.kind === 'problem' ? outcome.problem : null, 'model-missing');
     assert.ok(!noModel.methods().includes('index.search'));
+  });
+
+  it('starts the runtime on request and shows that it is starting', async () => {
+    const runtime = new ScriptedRuntime({});
+    runtime.handlers['index.list'] = () => {
+      if (!runtime.startAllowed) {
+        throw new RuntimeError('not-running', 'pipe missing');
+      }
+      return sharedList();
+    };
+    const service = serviceFor(runtime);
+    assert.equal((await service.refreshStatus()).kind, 'problem');
+    const seen: string[] = [];
+    service.subscribe((snapshot) => seen.push(snapshot.state.kind));
+    const state = await service.startRuntime();
+    assert.equal(state.kind, 'ready');
+    assert.deepEqual(seen, ['starting', 'ready']);
+  });
+
+  it('explains a failed start and a missing account', () => {
+    assert.deepEqual(problemFromError(new RuntimeError('start-failed', 'no pipe')), {
+      problem: 'start-failed',
+      detail: null,
+    });
+    assert.deepEqual(problemFromError(new RuntimeError('no-account', 'no USERNAME')), {
+      problem: 'no-account',
+      detail: null,
+    });
   });
 
   it('explains a vault that is not a local folder', async () => {
@@ -231,9 +265,9 @@ describe('SemanticService', () => {
     const client = new RuntimeClient({
       clientName: RUNTIME_CLIENT_NAME,
       clientVersion: 'test',
-      resolvePipe: async () => fake.pipe,
-      startRuntime: async () => {
-        throw new RuntimeError('not-installed', 'test');
+      resolvePipe: () => fake.pipe,
+      startRuntime: () => {
+        assert.fail('test: nothing may be started');
       },
       idleMs: 30,
     });

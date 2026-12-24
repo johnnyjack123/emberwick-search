@@ -33,8 +33,11 @@ const de: Record<keyof typeof en, string> = {
   indexPending: 'Noch sind nicht alle Notizen eingelesen. Neue Notizen liest der Abgleich nur am Netzteil.',
   indexIncomplete: 'Die Treffer sind unvollständig, bis der Index aufgebaut ist.',
 
-  problemNotInstalled:
-    'Für semantische Treffer braucht es {runtime}, die lokale KI-Laufzeit. Sie ist auf diesem Rechner nicht installiert.',
+  problemNotRunning: 'Für semantische Treffer braucht es {runtime}, die lokale KI-Laufzeit. Sie läuft gerade nicht.',
+  problemStartFailed:
+    '{runtime} ist nicht gestartet. Hat Windows gefragt, mit welcher App der Link geöffnet werden soll, fehlt {runtime} oder ist zu alt.',
+  problemNoAccount:
+    '{runtime} lässt sich nicht finden: Obsidian läuft ohne die Windows-Variablen USERDOMAIN und USERNAME, nach denen ihre Verbindung benannt ist.',
   problemUnreachable: '{runtime} antwortet gerade nicht.',
   problemProtocol: 'Diese Version von {runtime} passt nicht zu diesem Plugin. Bitte beide aktualisieren.',
   problemUnsupported: 'Diese Version von {runtime} hat noch keine semantische Suche. Bitte aktualisieren.',
@@ -46,6 +49,10 @@ const de: Record<keyof typeof en, string> = {
     'Dieser Tresor ist kein Ordner auf diesem Rechner, deshalb gibt es hier keine semantischen Treffer.',
   problemError: 'Die semantische Suche ist fehlgeschlagen: {detail}',
   retry: 'Erneut versuchen',
+  startButton: '{runtime} starten',
+  startingRuntime: '{runtime} wird gestartet …',
+  installHint: 'Noch nicht installiert? {runtime} kommt mit dem Setup von {product}:',
+  installLink: '{product} herunterladen',
 
   commandOpenModal: 'Semantische Suche öffnen',
   commandOpenSidebar: 'Semantische Suche in der Seitenleiste öffnen',

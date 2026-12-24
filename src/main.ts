@@ -9,10 +9,10 @@ import {
   normalizePath,
 } from 'obsidian';
 
-import { PLUGIN_ID, PLUGIN_NAME, RUNTIME_CLIENT_NAME, SIDEBAR_VIEW_TYPE } from './constants.ts';
+import { PLUGIN_ID, PLUGIN_NAME, RUNTIME_CLIENT_NAME, RUNTIME_START_URL, SIDEBAR_VIEW_TYPE } from './constants.ts';
 import { detectLanguage, setLanguage, t } from './i18n.ts';
 import { RuntimeClient } from './runtime/client.ts';
-import { RuntimeLocator } from './runtime/locate.ts';
+import { runtimePipe } from './runtime/pipe.ts';
 import { SemanticService } from './service.ts';
 import { DEFAULT_SETTINGS, type EmberwickSearchSettings, normalizeSettings } from './settings.ts';
 import type { PanelHost } from './ui/panel.ts';
@@ -29,7 +29,6 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
   service!: SemanticService;
 
   private settingsData: EmberwickSearchSettings = { ...DEFAULT_SETTINGS };
-  private locator!: RuntimeLocator;
   private client!: RuntimeClient;
   private hook!: SearchViewHook;
 
@@ -38,12 +37,14 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
     setLanguage(detectLanguage(getLanguage));
     this.settingsData = normalizeSettings(await this.loadData());
 
-    this.locator = new RuntimeLocator();
     this.client = new RuntimeClient({
       clientName: RUNTIME_CLIENT_NAME,
       clientVersion: this.manifest.version,
-      resolvePipe: () => this.locator.resolvePipe(),
-      startRuntime: () => this.locator.startRuntime(),
+      resolvePipe: () => runtimePipe(),
+      startRuntime: () => this.openStartLink(),
+      autoStart: () => this.settingsData.runtimeConnected,
+      onConnected: () => this.rememberConnection(true),
+      onStartFailed: () => this.rememberConnection(false),
     });
     this.service = new SemanticService(
       this.client,
@@ -127,11 +128,6 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
     return this.hook.status;
   }
 
-  /** Forgets the cached registry lookups, e.g. after the runtime was installed. */
-  resetRuntimeLookup(): void {
-    this.locator.reset();
-  }
-
   /** Starts a sync of the vault's index and tells the user whether it started. */
   async syncNow(): Promise<void> {
     if (await this.service.syncNow()) {
@@ -147,6 +143,26 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
   vaultBasePath(): string | null {
     const adapter = this.app.vault.adapter;
     return adapter instanceof FileSystemAdapter ? adapter.getBasePath() : null;
+  }
+
+  /**
+   * Has Windows start the runtime through the link its installer registered. The plugin
+   * starts no program itself; without the runtime, Windows asks which app should open
+   * the link, which is why this only happens on request or after the runtime answered.
+   */
+  private openStartLink(): void {
+    window.open(RUNTIME_START_URL);
+  }
+
+  /**
+   * Remembers whether the plugin may start the runtime on its own: yes once it answered,
+   * no again after a start that brought no runtime up (e.g. it was uninstalled).
+   */
+  private rememberConnection(connected: boolean): void {
+    if (this.settingsData.runtimeConnected !== connected) {
+      this.settingsData.runtimeConnected = connected;
+      void this.saveSettings();
+    }
   }
 
   /** Opens the sidebar view, reusing an open one. */

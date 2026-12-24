@@ -6,6 +6,7 @@ import type { SemanticService } from '../service.ts';
 import { MAX_RESULTS_RANGE, type EmberwickSearchSettings, type SectionPosition } from '../settings.ts';
 import { isWithin } from '../paths.ts';
 import type { RuntimeProblem, VaultStatus } from '../status.ts';
+import { STARTABLE, renderInstallHint } from './panel.ts';
 import type { HookStatus } from './search-hook.ts';
 
 /** What the settings tab needs from the plugin. */
@@ -26,15 +27,15 @@ export interface SettingsHost {
   hookStatus(): HookStatus;
   /** Absolute path of the vault folder, or null. */
   vaultBasePath(): string | null;
-  /** Forgets what is cached about the runtime's installation. */
-  resetRuntimeLookup(): void;
   /** Starts a sync of the vault's index and tells the user. */
   syncNow(): Promise<void>;
 }
 
 /** Status texts of runtime problems in the settings. */
 const PROBLEM_KEYS: Record<RuntimeProblem, StringKey> = {
-  'not-installed': 'problemNotInstalled',
+  'not-running': 'problemNotRunning',
+  'start-failed': 'problemStartFailed',
+  'no-account': 'problemNoAccount',
   unreachable: 'problemUnreachable',
   protocol: 'problemProtocol',
   unsupported: 'problemUnsupported',
@@ -204,10 +205,14 @@ export class EmberwickSettingTab extends PluginSettingTab {
     const lines: string[] = [];
     let shareable = false;
     let syncable = false;
+    let startable = false;
     if (state.kind === 'unknown') {
       lines.push(t('statusChecking'));
+    } else if (state.kind === 'starting') {
+      lines.push(t('startingRuntime'));
     } else if (state.kind === 'problem') {
       lines.push(t(PROBLEM_KEYS[state.problem], { detail: state.detail ?? '' }));
+      startable = STARTABLE.has(state.problem);
     } else {
       lines.push(t('statusRuntimeFound', { version: state.runtimeVersion ?? '?' }));
       const vault = state.vault;
@@ -237,15 +242,26 @@ export class EmberwickSettingTab extends PluginSettingTab {
     lines.push(this.hookLine(this.host.hookStatus()));
 
     row.descEl.empty();
-    for (const line of lines) {
+    for (const [i, line] of lines.entries()) {
       row.descEl.createDiv({ text: line });
+      if (i === 0 && startable) {
+        renderInstallHint(row.descEl, `${CSS_PREFIX}-install-hint`);
+      }
     }
     row.clear();
+    if (startable) {
+      row.addButton((button) =>
+        button
+          .setButtonText(t('startButton'))
+          .setCta()
+          .onClick(() => void this.host.service.startRuntime()),
+      );
+    }
     row.addButton((button) =>
-      button.setButtonText(t('refreshButton')).onClick(() => {
-        this.host.resetRuntimeLookup();
-        void this.host.service.refreshStatus();
-      }),
+      button
+        .setButtonText(t('refreshButton'))
+        .setDisabled(state.kind === 'starting')
+        .onClick(() => void this.host.service.refreshStatus()),
     );
     if (shareable) {
       row.addButton((button) =>

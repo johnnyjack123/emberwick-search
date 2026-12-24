@@ -15,6 +15,7 @@ describe('normalizeSettings', () => {
       maxResults: 500,
       minScore: -1,
       sectionCollapsed: 'yes',
+      runtimeConnected: 'yes',
       unknown: 1,
     });
     assert.deepEqual(s, {
@@ -23,6 +24,13 @@ describe('normalizeSettings', () => {
       maxResults: 30,
       minScore: 0,
       sectionCollapsed: false,
+      runtimeConnected: false,
     });
+  });
+
+  it('keeps whether the runtime answered before, and starts without it after an update', () => {
+    assert.equal(normalizeSettings({ runtimeConnected: true }).runtimeConnected, true);
+    // Data of version 0.1 has no such key: wait for the user before opening the start link.
+    assert.equal(normalizeSettings({ showInSearchView: true }).runtimeConnected, false);
   });
 });

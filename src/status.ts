@@ -2,7 +2,9 @@ import { isWithin } from './paths.ts';
 
 /** Something that keeps the semantic search from working, as the panels explain it. */
 export type RuntimeProblem =
-  | 'not-installed'
+  | 'not-running'
+  | 'start-failed'
+  | 'no-account'
   | 'unreachable'
   | 'protocol'
   | 'unsupported'

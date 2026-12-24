@@ -25,32 +25,24 @@ export const RUNTIME_CLIENT_NAME = `obsidian-${PLUGIN_ID}`;
 /** JSON-RPC protocol version this plugin speaks. */
 export const PROTOCOL_VERSION = 1;
 
-/** Base name of the runtime's named pipe; the user's SID is appended after a dot. */
+/** Base name of the runtime's named pipe; a hash of the user's account follows after a dot. */
 export const PIPE_BASE_NAME = `${PRODUCT_NAME}.Runtime`;
 
 /** Prefix of every Windows named pipe path. */
 export const PIPE_PREFIX = '\\\\.\\pipe\\';
 
-/** Registry key (for `reg.exe`) where the installer records the runtime. */
-export const RUNTIME_REG_KEY = `HKCU\\Software\\${PRODUCT_NAME}\\Runtime`;
+/**
+ * Link that starts the runtime. Its installer registers the scheme for the user. The
+ * handler passes nothing after the colon to the runtime, and a second runtime exits
+ * again while one is running, so opening the link is safe at any time.
+ */
+export const RUNTIME_START_URL = `${PRODUCT_NAME.toLowerCase()}-runtime:start`;
 
-/** Registry key in PowerShell's provider syntax, for paths `reg.exe` cannot print. */
-export const RUNTIME_REG_KEY_PS = `HKCU:\\Software\\${PRODUCT_NAME}\\Runtime`;
-
-/** Registry value: full path of the runtime executable. */
-export const RUNTIME_REG_PATH = 'Path';
-
-/** Registry value: full pipe path of the runtime. */
-export const RUNTIME_REG_PIPE = 'Pipe';
-
-/** Argument that starts the executable as the runtime. */
-export const RUNTIME_ARG = '--runtime';
+/** Where users get the runtime: it comes with the product's setup. */
+export const RUNTIME_INSTALL_URL = 'https://github.com/johnnyjack123/emberwick';
 
 /** Development override for the pipe name, honoured like the runtime's Rust client does. */
 export const ENV_RUNTIME_PIPE = `${PRODUCT_NAME.toUpperCase()}_RUNTIME_PIPE`;
-
-/** Development override for the runtime executable. */
-export const ENV_RUNTIME_EXE = `${PRODUCT_NAME.toUpperCase()}_RUNTIME_EXE`;
 
 /** View type of the plugin's own sidebar view. */
 export const SIDEBAR_VIEW_TYPE = `${PLUGIN_ID}-view`;
@@ -61,11 +53,8 @@ export const CSS_PREFIX = 'ews';
 /** Close the pipe after this long without requests, so the runtime can exit when idle. */
 export const IDLE_CLOSE_MS = 5_000;
 
-/** Give up starting the runtime after this long (the docs allow about 15 s). */
+/** Wait this long for the pipe after opening the start link (the docs allow about 15 s). */
 export const CONNECT_TIMEOUT_MS = 15_000;
-
-/** Start the runtime again if its pipe has not appeared after this long. */
-export const RESTART_AFTER_MS = 5_000;
 
 /** Delay between attempts to open the pipe while the runtime starts. */
 export const CONNECT_RETRY_MS = 40;

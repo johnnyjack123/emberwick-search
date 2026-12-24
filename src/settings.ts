@@ -13,6 +13,12 @@ export interface EmberwickSearchSettings {
   minScore: number;
   /** The section in the search pane is collapsed. */
   sectionCollapsed: boolean;
+  /**
+   * The runtime answered on this computer before, and its last start did not fail. Only
+   * then does the plugin start it without being asked: on a computer without the runtime,
+   * opening its start link would make Windows ask which app should open it.
+   */
+  runtimeConnected: boolean;
 }
 
 /** Bounds of {@link EmberwickSearchSettings.maxResults}. */
@@ -25,6 +31,7 @@ export const DEFAULT_SETTINGS: Readonly<EmberwickSearchSettings> = Object.freeze
   maxResults: 8,
   minScore: 0.3,
   sectionCollapsed: false,
+  runtimeConnected: false,
 });
 
 /** `value` within `[min, max]`, or `fallback` when it is not a finite number. */
@@ -48,5 +55,6 @@ export function normalizeSettings(stored: unknown): EmberwickSearchSettings {
     maxResults: Math.round(clamp(s['maxResults'], MAX_RESULTS_RANGE.min, MAX_RESULTS_RANGE.max, d.maxResults)),
     minScore: clamp(s['minScore'], 0, 1, d.minScore),
     sectionCollapsed: typeof s['sectionCollapsed'] === 'boolean' ? s['sectionCollapsed'] : d.sectionCollapsed,
+    runtimeConnected: typeof s['runtimeConnected'] === 'boolean' ? s['runtimeConnected'] : d.runtimeConnected,
   };
 }

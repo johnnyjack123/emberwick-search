@@ -3,10 +3,9 @@ import { afterEach, describe, it } from 'node:test';
 
 import './window-shim.ts';
 
-import { ENV_RUNTIME_EXE, ENV_RUNTIME_PIPE, PROTOCOL_VERSION, RUNTIME_CLIENT_NAME } from '../src/constants.ts';
+import { PROTOCOL_VERSION, RUNTIME_CLIENT_NAME } from '../src/constants.ts';
 import { RuntimeClient, type RuntimeClientOptions } from '../src/runtime/client.ts';
 import { RpcCode, RuntimeError } from '../src/runtime/errors.ts';
-import { RuntimeLocator, spawnDetached } from '../src/runtime/locate.ts';
 import { type FakeRuntime, FakeRpcError, startFakeRuntime, testPipeName } from './fake-runtime.ts';
 
 /** Things to clean up after each test. */
@@ -23,10 +22,11 @@ function clientFor(pipe: string, overrides: Partial<RuntimeClientOptions> = {}):
   const client = new RuntimeClient({
     clientName: RUNTIME_CLIENT_NAME,
     clientVersion: '0.1.0-test',
-    resolvePipe: async () => pipe,
-    startRuntime: async () => {
-      throw new RuntimeError('not-installed', 'test: nothing to start');
+    resolvePipe: () => pipe,
+    startRuntime: () => {
+      assert.fail('test: nothing may be started');
     },
+    autoStart: () => false,
     idleMs: 60_000,
     connectTimeoutMs: 2_000,
     retryMs: 10,
@@ -146,24 +146,26 @@ describe('RuntimeClient against a fake runtime', () => {
     assert.equal(runtime.accepted(), 1);
   });
 
-  it('reports a missing runtime calmly as not installed', async () => {
+  it('does not start the runtime on its own unless allowed to', async () => {
     let starts = 0;
     const client = clientFor(testPipeName(), {
-      startRuntime: async () => {
+      startRuntime: () => {
         starts++;
-        throw new RuntimeError('not-installed', 'no runtime executable is registered');
       },
     });
     const error = await rejection(client.call('index.list'));
-    assert.equal(error.kind, 'not-installed');
-    assert.equal(starts, 1);
+    assert.equal(error.kind, 'not-running');
+    assert.equal(starts, 0);
   });
 
-  it('starts the runtime when the pipe is missing and connects once it appears', async () => {
+  it('starts the runtime once when the pipe is missing and connects once it appears', async () => {
     const pipe = testPipeName();
     let starts = 0;
+    let connected = 0;
     const client = clientFor(pipe, {
-      startRuntime: async () => {
+      autoStart: () => true,
+      onConnected: () => connected++,
+      startRuntime: () => {
         starts++;
         // The real runtime takes a moment until its pipe exists.
         setTimeout(() => {
@@ -173,15 +175,68 @@ describe('RuntimeClient against a fake runtime', () => {
     });
     assert.deepEqual(await client.call('index.list'), { indexes: [] });
     assert.equal(starts, 1);
+    assert.equal(connected, 1);
   });
 
-  it('gives up when a started runtime never opens its pipe', async () => {
+  it('starts once on request, and the request is used up', async () => {
+    const pipe = testPipeName();
+    let starts = 0;
+    const started: FakeRuntime[] = [];
+    const client = clientFor(pipe, {
+      startRuntime: () => {
+        starts++;
+        setTimeout(() => {
+          void fake({ 'index.list': () => ({ indexes: [] }) }, pipe).then((r) => started.push(r));
+        }, 20);
+      },
+    });
+    assert.equal((await rejection(client.call('index.list'))).kind, 'not-running');
+    client.allowStart();
+    assert.deepEqual(await client.call('index.list'), { indexes: [] });
+    assert.equal(starts, 1);
+
+    // The runtime exits; without a new request the client does not start it again.
+    client.close();
+    await started[0]?.close();
+    assert.equal((await rejection(client.call('index.list'))).kind, 'not-running');
+    assert.equal(starts, 1);
+  });
+
+  it('gives up when a started runtime never opens its pipe, opening the link only once', async () => {
+    let starts = 0;
+    let failures = 0;
     const client = clientFor(testPipeName(), {
-      startRuntime: async () => {},
-      connectTimeoutMs: 100,
+      autoStart: () => true,
+      startRuntime: () => {
+        starts++;
+      },
+      onStartFailed: () => failures++,
+      connectTimeoutMs: 150,
     });
     const error = await rejection(client.call('index.list'));
-    assert.equal(error.kind, 'unreachable');
+    assert.equal(error.kind, 'start-failed');
+    assert.equal(starts, 1);
+    assert.equal(failures, 1);
+  });
+
+  it('reports a start request that fails at once', async () => {
+    const client = clientFor(testPipeName(), {
+      autoStart: () => true,
+      startRuntime: () => {
+        throw new Error('no handler');
+      },
+    });
+    assert.equal((await rejection(client.call('index.list'))).kind, 'start-failed');
+  });
+
+  it('reports a pipe name that cannot be derived', async () => {
+    const client = clientFor('', {
+      autoStart: () => true,
+      resolvePipe: () => {
+        throw new RuntimeError('no-account', 'USERDOMAIN or USERNAME is not set');
+      },
+    });
+    assert.equal((await rejection(client.call('index.list'))).kind, 'no-account');
   });
 
   it('delivers notifications to listeners', async () => {
@@ -235,23 +290,5 @@ describe('RuntimeClient against a fake runtime', () => {
     client.dispose();
     assert.equal((await rejection(client.call('index.list'))).kind, 'disposed');
     await runtime.waitUntilIdle();
-  });
-});
-
-describe('starting the runtime', () => {
-  it('reports a missing executable as not installed', async () => {
-    const error = await rejection(spawnDetached('C:\\gibt\\es\\nicht\\emberwick-test.exe', ['--runtime']));
-    assert.equal(error.kind, 'not-installed');
-  });
-
-  it('honours the development overrides without touching the registry', async () => {
-    const pipe = testPipeName();
-    const locator = new RuntimeLocator({
-      [ENV_RUNTIME_PIPE]: pipe,
-      [ENV_RUNTIME_EXE]: 'C:\\gibt\\es\\nicht\\emberwick-test.exe',
-    });
-    assert.equal(await locator.resolvePipe(), pipe);
-    const error = await rejection(locator.startRuntime());
-    assert.equal(error.kind, 'not-installed');
   });
 });

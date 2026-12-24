@@ -18,8 +18,9 @@ on-device AI runtime. This plugin asks it and shows what it finds.
 ## Requirements
 
 - Obsidian 1.13+ on desktop, **Windows** only for now.
-- Emberwick Runtime with the semantic search module and an embedding model. Without it, the plugin
-  shows a short hint and Obsidian's search works as usual.
+- Emberwick Runtime from a current Emberwick setup, with the semantic search module and an
+  embedding model. Older runtimes use a different pipe name and have no start link; update them.
+  Without the runtime, the plugin shows a short hint and Obsidian's search works as usual.
 
 ## Privacy
 
@@ -36,15 +37,18 @@ on-device AI runtime. This plugin asks it and shows what it finds.
 
 As Obsidian's developer policies ask, here is everything the plugin does outside Obsidian's API:
 
-- **Starts an external program.** When a search needs the runtime and it isn't running, the plugin
-  starts it in the background, the program its installer registered under
-  `HKCU\Software\Emberwick\Runtime`. To find it, the plugin runs Windows' own `reg.exe` (or
-  PowerShell, for a path with non-ASCII characters) and, when no pipe name is registered,
-  `whoami.exe /user`, whose account ID is part of the pipe name. All three are started from
-  `System32` by full path, without a window. The plugin never
-  downloads, installs or updates anything.
-- **Local connection only.** It talks to the runtime over a Windows named pipe on this computer.
-  No network use, no telemetry, no account, no payment, no ads.
+- **Opens a link to start the runtime.** When the runtime isn't running, the plugin opens the link
+  `emberwick-runtime:start`. Windows hands it to Emberwick Runtime, which the Emberwick installer
+  registered for these links; nothing after the colon reaches the runtime. The plugin opens the link
+  only after you clicked **Start Emberwick Runtime**, or on its own once the runtime has answered on
+  this computer, because without the runtime Windows would ask which app should open the link. The
+  plugin runs no programs itself, reads no registry, and never downloads, installs or updates
+  anything.
+- **Local connection only.** It talks to the runtime over a Windows named pipe on this computer,
+  named after a hash of your Windows account (`USERDOMAIN\USERNAME`). Node.js can't check which
+  program created a pipe; the runtime's pipe has an access list that allows only your account, so
+  only a program running as you could stand in for it. No network use, no telemetry, no account, no
+  payment, no ads.
 - **Files.** The plugin itself reads and writes no files beyond its own settings, which Obsidian
   stores. The runtime, a separate program, reads the notes of your vault only after you confirm its
   consent dialog, and keeps its search index on your computer in `%LOCALAPPDATA%\Emberwick\index\`,
@@ -60,8 +64,9 @@ Until the plugin is in the community directory, install it by hand:
 2. Copy the three files to
    `<your vault>/.obsidian/plugins/emberwick-search/`.
 3. Enable **Emberwick Search** under *Settings → Community plugins*.
-4. Type a few words in the search pane, share the vault and confirm the runtime's dialog. The dialog
-   may open behind Obsidian; check the taskbar.
+4. Type a few words in the search pane. The first time, click **Start Emberwick Runtime**; after
+   that, the plugin starts it when needed. Share the vault and confirm the runtime's dialog. The
+   dialog may open behind Obsidian; check the taskbar.
 
 ## Known limits
 

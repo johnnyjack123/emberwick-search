@@ -27,11 +27,13 @@ export const RpcCode = {
 
 /** Why a call to the runtime failed. */
 export type RuntimeErrorKind =
-  /** No runtime executable is registered, or it is not where the registry says. */
-  | 'not-installed'
-  /** The executable exists but could not be started. */
+  /** The pipe is missing and the client may not start the runtime on its own. */
+  | 'not-running'
+  /** The start link was opened, but the pipe did not appear in time. */
   | 'start-failed'
-  /** The pipe did not appear in time or refused the connection. */
+  /** `USERDOMAIN` or `USERNAME` is missing, so the pipe's name is unknown. */
+  | 'no-account'
+  /** The pipe refused the connection. */
   | 'unreachable'
   /** No answer within the call's time limit. */
   | 'timeout'

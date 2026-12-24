@@ -6,7 +6,6 @@ import {
   DEFAULT_CALL_TIMEOUT_MS,
   IDLE_CLOSE_MS,
   PROTOCOL_VERSION,
-  RESTART_AFTER_MS,
 } from '../constants.ts';
 import { RpcCode, RuntimeError } from './errors.ts';
 import { LineSplitter, encodeRequest, parseMessage } from './jsonrpc.ts';
@@ -20,21 +19,31 @@ export interface RuntimeClientOptions {
   clientName: string;
   /** Version for `runtime.hello`, for the runtime's log. */
   clientVersion: string;
-  /** The full pipe path to connect to. */
-  resolvePipe: () => Promise<string>;
   /**
-   * Starts the runtime because its pipe is missing. Rejects with a `not-installed`
-   * {@link RuntimeError} when there is nothing to start.
+   * The full pipe path to connect to. May throw a {@link RuntimeError}, e.g. `no-account`
+   * when the name cannot be derived.
    */
-  startRuntime: () => Promise<void>;
+  resolvePipe: () => string;
+  /**
+   * Asks for the runtime to be started because its pipe is missing; called at most once
+   * per connection attempt. It only has to request the start, not wait for it.
+   */
+  startRuntime: () => void | Promise<void>;
+  /**
+   * Whether the client may start the runtime without being asked to (see
+   * {@link RuntimeClient.allowStart}). Defaults to always.
+   */
+  autoStart?: () => boolean;
+  /** Called after each successful `runtime.hello`. */
+  onConnected?: () => void;
+  /** Called when the runtime was started but its pipe did not appear in time. */
+  onStartFailed?: () => void;
   /** Close the connection after this long without open calls. */
   idleMs?: number;
-  /** Give up connecting (and starting) after this long. */
+  /** Wait this long for the pipe after starting the runtime. */
   connectTimeoutMs?: number;
   /** Pause between attempts while the pipe is missing. */
   retryMs?: number;
-  /** Start again if the pipe has not appeared after this long. */
-  restartAfterMs?: number;
   /** Receives diagnostics without content (no queries, no results). */
   log?: (message: string) => void;
 }
@@ -118,9 +127,9 @@ function openPipe(path: string): Promise<Socket> {
  * JSON-RPC client of the local runtime over its named pipe.
  *
  * Connects on demand, introduces itself with `runtime.hello` on every new connection
- * (approvals are bound to that name), starts the runtime when its pipe is missing, and
- * closes the connection after a short idle time: the runtime ends itself when no client
- * is connected, and must keep doing so.
+ * (approvals are bound to that name), has the runtime started when its pipe is missing
+ * and starting is allowed, and closes the connection after a short idle time: the
+ * runtime ends itself when no client is connected, and must keep doing so.
  */
 export class RuntimeClient {
   private readonly options: RuntimeClientOptions;
@@ -130,6 +139,7 @@ export class RuntimeClient {
   private idleTimer: number | null = null;
   private disposed = false;
   private helloResult: unknown = null;
+  private startAllowed = false;
 
   /**
    * @param options - How to find, start and greet the runtime.
@@ -155,8 +165,9 @@ export class RuntimeClient {
    * @param params - Named parameters.
    * @param options - Time limit of this call.
    * @returns The call's `result`.
-   * @throws {RuntimeError} `rpc` with the runtime's code, or `not-installed`,
-   *   `start-failed`, `unreachable`, `timeout`, `closed`, `protocol`, `disposed`.
+   * @throws {RuntimeError} `rpc` with the runtime's code, or `not-running`,
+   *   `start-failed`, `no-account`, `unreachable`, `timeout`, `closed`, `protocol`,
+   *   `disposed`.
    */
   async call<T = unknown>(method: string, params: Record<string, unknown> = {}, options: CallOptions = {}): Promise<T> {
     this.clearIdle();
@@ -194,6 +205,14 @@ export class RuntimeClient {
     };
   }
 
+  /**
+   * Lets the next connection attempt start the runtime even when `autoStart` says no,
+   * because the user asked for it. Used up by that attempt.
+   */
+  allowStart(): void {
+    this.startAllowed = true;
+  }
+
   /** Closes the connection now; the next call opens a new one. */
   close(): void {
     this.clearIdle();
@@ -226,7 +245,7 @@ export class RuntimeClient {
   }
 
   private async openConnection(): Promise<Connection> {
-    const socket = await this.connectOrStart(await this.options.resolvePipe());
+    const socket = await this.connectOrStart(this.options.resolvePipe());
     if (this.disposed) {
       socket.destroy();
       throw new RuntimeError('disposed', 'client disposed');
@@ -245,16 +264,19 @@ export class RuntimeClient {
       throw error;
     }
     this.connection = connection;
+    this.startAllowed = false;
+    this.options.onConnected?.();
     return connection;
   }
 
-  /** Opens the pipe; while it is missing, starts the runtime and tries again. */
+  /**
+   * Opens the pipe. While it is missing, requests one start of the runtime (if allowed)
+   * and tries again until the pipe appears or the time is up.
+   */
   private async connectOrStart(path: string): Promise<Socket> {
     const timeout = this.options.connectTimeoutMs ?? CONNECT_TIMEOUT_MS;
     const retry = this.options.retryMs ?? CONNECT_RETRY_MS;
-    const restartAfter = this.options.restartAfterMs ?? RESTART_AFTER_MS;
-    const deadline = Date.now() + timeout;
-    let startedAt: number | null = null;
+    let deadline: number | null = null;
     for (;;) {
       if (this.disposed) {
         throw new RuntimeError('disposed', 'client disposed');
@@ -267,15 +289,23 @@ export class RuntimeClient {
           throw new RuntimeError('unreachable', `${path}: ${code ?? String(error)}`);
         }
       }
-      // Not running, or an idle runtime just stopped accepting: start one. A runtime
-      // that is still exiting hands over to it.
-      if (startedAt === null || Date.now() - startedAt >= restartAfter) {
-        this.options.log?.(startedAt === null ? 'starting the runtime' : 'starting the runtime again');
-        await this.options.startRuntime();
-        startedAt = Date.now();
-      }
-      if (Date.now() >= deadline) {
-        throw new RuntimeError('unreachable', `${path} did not appear within ${timeout} ms`);
+      if (deadline === null) {
+        // Not running, or an idle runtime just stopped accepting; one that is still
+        // exiting hands over to the new one, so a single start per attempt is enough.
+        if (!this.startAllowed && !(this.options.autoStart?.() ?? true)) {
+          throw new RuntimeError('not-running', `${path} does not exist`);
+        }
+        this.startAllowed = false;
+        this.options.log?.('starting the runtime');
+        try {
+          await this.options.startRuntime();
+        } catch (error) {
+          throw new RuntimeError('start-failed', `starting the runtime failed: ${String(error)}`);
+        }
+        deadline = Date.now() + timeout;
+      } else if (Date.now() >= deadline) {
+        this.options.onStartFailed?.();
+        throw new RuntimeError('start-failed', `${path} did not appear within ${timeout} ms`);
       }
       await sleep(retry);
     }

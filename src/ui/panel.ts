@@ -1,6 +1,6 @@
 import { type App, type HoverParent, type HoverPopover, Notice, setIcon, setTooltip } from 'obsidian';
 
-import { CSS_PREFIX } from '../constants.ts';
+import { CSS_PREFIX, RUNTIME_INSTALL_URL } from '../constants.ts';
 import { type StringKey, formatNumber, t } from '../i18n.ts';
 import { QueryRunner } from '../query-runner.ts';
 import type { SemanticHit } from '../results.ts';
@@ -38,7 +38,9 @@ function cls(name: string): string {
 /** Text of a runtime problem. */
 function problemText(problem: RuntimeProblem, detail: string | null): string {
   const keys: Record<RuntimeProblem, StringKey> = {
-    'not-installed': 'problemNotInstalled',
+    'not-running': 'problemNotRunning',
+    'start-failed': 'problemStartFailed',
+    'no-account': 'problemNoAccount',
     unreachable: 'problemUnreachable',
     protocol: 'problemProtocol',
     unsupported: 'problemUnsupported',
@@ -53,6 +55,20 @@ function problemText(problem: RuntimeProblem, detail: string | null): string {
 
 /** Problems worth a "try again" button: they may pass on their own. */
 const TRANSIENT: ReadonlySet<RuntimeProblem> = new Set(['unreachable', 'error', 'unavailable']);
+
+/** Problems the user solves by starting the runtime (or installing it first). */
+export const STARTABLE: ReadonlySet<RuntimeProblem> = new Set(['not-running', 'start-failed']);
+
+/**
+ * Adds the hint where to get the runtime, with a link to its download page.
+ *
+ * @param parent - Element to add the hint to.
+ * @param className - Class of the hint's element.
+ */
+export function renderInstallHint(parent: HTMLElement, className: string): void {
+  const hint = parent.createDiv({ cls: className, text: `${t('installHint')} ` });
+  hint.createEl('a', { text: t('installLink'), href: RUNTIME_INSTALL_URL });
+}
 
 /**
  * Semantic matches for a query, with the runtime's and the index's state: shared by the
@@ -295,6 +311,10 @@ export class SemanticPanel implements HoverParent {
       }
       return;
     }
+    if (state.kind === 'starting') {
+      el.createDiv({ cls: [cls('message'), cls('note'), cls('waiting')], text: t('startingRuntime') });
+      return;
+    }
     if (outcome?.kind === 'problem') {
       this.renderProblem(outcome.problem, outcome.detail);
       return;
@@ -319,9 +339,19 @@ export class SemanticPanel implements HoverParent {
   }
 
   private renderProblem(problem: RuntimeProblem, detail: string | null): void {
-    const box = this.statusEl.createDiv({ cls: [cls('message'), problem === 'not-installed' ? cls('calm') : cls('problem')] });
+    const box = this.statusEl.createDiv({ cls: [cls('message'), problem === 'not-running' ? cls('calm') : cls('problem')] });
     box.createDiv({ text: problemText(problem, detail) });
-    if (TRANSIENT.has(problem)) {
+    if (STARTABLE.has(problem)) {
+      const button = box.createEl('button', { text: t('startButton'), cls: [cls('button'), 'mod-cta'] });
+      button.addEventListener('click', () => {
+        // The answer to the last search said "not running"; the service's state decides
+        // now, and a vault that became searchable is searched again (see onSnapshot).
+        this.outcome = null;
+        void this.host.service.startRuntime();
+        this.render();
+      });
+      renderInstallHint(box, cls('note'));
+    } else if (TRANSIENT.has(problem)) {
       const button = box.createEl('button', { text: t('retry'), cls: cls('button') });
       button.addEventListener('click', () => {
         void this.host.service.refreshStatus().then(() => this.runner.rerun());

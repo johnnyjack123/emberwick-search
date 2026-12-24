@@ -21,6 +21,8 @@ export interface RuntimeLike {
   onNotification(method: string, handler: NotificationHandler): () => void;
   /** The latest `runtime.hello` result. */
   readonly hello: unknown;
+  /** Lets the next connection attempt start the runtime; see `RuntimeClient.allowStart`. */
+  allowStart(): void;
 }
 
 /** What the service needs from the vault. Implemented with Obsidian's API in `main.ts`. */
@@ -35,6 +37,8 @@ export interface VaultAccess {
 export type ServiceState =
   /** Not asked yet. */
   | { kind: 'unknown' }
+  /** The user asked to start the runtime; waiting for it. */
+  | { kind: 'starting' }
   /** Something blocks the semantic search. */
   | { kind: 'problem'; problem: RuntimeProblem; detail: string | null }
   /** The runtime works; `vault` says whether and how far the vault is indexed. */
@@ -71,9 +75,10 @@ export function problemFromError(error: unknown): { problem: RuntimeProblem; det
     return { problem: 'error', detail: error instanceof Error ? error.message : String(error) };
   }
   switch (error.kind) {
-    case 'not-installed':
-      return { problem: 'not-installed', detail: null };
+    case 'not-running':
     case 'start-failed':
+    case 'no-account':
+      return { problem: error.kind, detail: null };
     case 'unreachable':
     case 'timeout':
     case 'closed':
@@ -154,7 +159,8 @@ export class SemanticService {
    * @returns The current state.
    */
   ensureStatus(): Promise<ServiceState> {
-    if (this.snap.state.kind !== 'unknown' && Date.now() - this.checkedAt < STATUS_TTL_MS) {
+    const kind = this.snap.state.kind;
+    if (kind !== 'unknown' && kind !== 'starting' && Date.now() - this.checkedAt < STATUS_TTL_MS) {
       return Promise.resolve(this.snap.state);
     }
     return this.refreshStatus();
@@ -171,6 +177,24 @@ export class SemanticService {
       this.refreshing = null;
     });
     return this.refreshing;
+  }
+
+  /**
+   * Starts the runtime because the user asked, and loads the status once it answers. The
+   * state is `starting` meanwhile; the runtime gets about 15 s to open its pipe.
+   *
+   * @returns The new state.
+   */
+  async startRuntime(): Promise<ServiceState> {
+    if (this.snap.state.kind !== 'starting') {
+      // A check that is already running must not use up the permission to start.
+      if (this.refreshing !== null) {
+        await this.refreshing;
+      }
+      this.runtime.allowStart();
+      this.setState({ kind: 'starting' }, false);
+    }
+    return this.refreshStatus();
   }
 
   /**

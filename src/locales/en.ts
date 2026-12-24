@@ -33,7 +33,11 @@ export default {
   indexPending: 'Not all notes are read yet. New notes are only read while the computer is plugged in.',
   indexIncomplete: 'Matches are incomplete until the index is built.',
 
-  problemNotInstalled: "Semantic matches need {runtime}, the local AI runtime. It isn't installed on this computer.",
+  problemNotRunning: "Semantic matches need {runtime}, the local AI runtime. It isn't running.",
+  problemStartFailed:
+    "{runtime} didn't start. If Windows asked which app should open the link, {runtime} is missing or too old.",
+  problemNoAccount:
+    "Can't find {runtime}: Obsidian runs without the Windows variables USERDOMAIN and USERNAME, which name its connection.",
   problemUnreachable: "{runtime} isn't responding right now.",
   problemProtocol: "This version of {runtime} doesn't match this plugin. Please update both.",
   problemUnsupported: 'This version of {runtime} has no semantic search yet. Please update it.',
@@ -43,6 +47,10 @@ export default {
   problemNoVaultPath: "This vault isn't a folder on this computer, so there are no semantic matches here.",
   problemError: 'Semantic search failed: {detail}',
   retry: 'Try again',
+  startButton: 'Start {runtime}',
+  startingRuntime: 'Starting {runtime}…',
+  installHint: 'Not installed yet? {runtime} comes with the setup of {product}:',
+  installLink: 'Download {product}',
 
   commandOpenModal: 'Open semantic search',
   commandOpenSidebar: 'Open semantic search in the sidebar',

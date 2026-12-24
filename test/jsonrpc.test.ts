@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { LineSplitter, encodeRequest, parseMessage } from '../src/runtime/jsonrpc.ts';
-import { parseRegQuery, parseWhoamiSid, pipeForSid, pipePath } from '../src/runtime/locate.ts';
 
 describe('LineSplitter', () => {
   /** Feeds chunks and collects lines and overflow reports. */
@@ -67,35 +66,5 @@ describe('parseMessage', () => {
       encodeRequest(3, 'index.search', { query: 'Brot' }),
       '{"jsonrpc":"2.0","id":3,"method":"index.search","params":{"query":"Brot"}}\n',
     );
-  });
-});
-
-describe('locating the runtime', () => {
-  it('parses reg.exe output', () => {
-    const out = [
-      '',
-      'HKEY_CURRENT_USER\\Software\\Emberwick\\Runtime',
-      '    Path    REG_SZ    "C:\\Users\\me\\AppData\\Local\\Programs\\Emberwick\\emberwick.exe"',
-      '    Pipe    REG_SZ    \\\\.\\pipe\\Emberwick.Runtime.S-1-5-21-1-2-3-1001',
-      '    Count    REG_DWORD    0x1',
-      '',
-    ].join('\r\n');
-    assert.deepEqual(parseRegQuery(out), {
-      Path: 'C:\\Users\\me\\AppData\\Local\\Programs\\Emberwick\\emberwick.exe',
-      Pipe: '\\\\.\\pipe\\Emberwick.Runtime.S-1-5-21-1-2-3-1001',
-    });
-  });
-
-  it('parses the SID from whoami and builds the pipe name', () => {
-    const sid = parseWhoamiSid('"rechner\\me","S-1-5-21-111-222-333-1001"\r\n');
-    assert.equal(sid, 'S-1-5-21-111-222-333-1001');
-    assert.equal(pipeForSid(sid), '\\\\.\\pipe\\Emberwick.Runtime.S-1-5-21-111-222-333-1001');
-    assert.equal(pipeForSid(null), '\\\\.\\pipe\\Emberwick.Runtime');
-    assert.equal(parseWhoamiSid('nothing'), null);
-  });
-
-  it('accepts bare and full pipe names', () => {
-    assert.equal(pipePath('Emberwick.Runtime.test'), '\\\\.\\pipe\\Emberwick.Runtime.test');
-    assert.equal(pipePath('\\\\.\\PIPE\\x'), '\\\\.\\PIPE\\x');
   });
 });
