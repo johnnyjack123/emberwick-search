@@ -3,6 +3,7 @@ import {
   Notice,
   Plugin,
   TFile,
+  TFolder,
   type WorkspaceLeaf,
   getLanguage,
   normalizePath,
@@ -181,10 +182,26 @@ export default class EmberwickSearchPlugin extends Plugin implements PanelHost, 
   private resolveVaultPath(path: string): string | null {
     const normalized = normalizePath(path);
     const direct = this.app.vault.getAbstractFileByPath(normalized);
-    const lower = normalized.toLowerCase();
-    const file =
-      direct instanceof TFile ? direct : this.app.vault.getFiles().find((f) => f.path.toLowerCase() === lower);
-    return file !== undefined && this.canOpen(file) ? file.path : null;
+    const file = direct instanceof TFile ? direct : this.findIgnoringCase(normalized);
+    return file !== null && this.canOpen(file) ? file.path : null;
+  }
+
+  /** Walks down from the vault root, comparing each name without regard to case. */
+  private findIgnoringCase(path: string): TFile | null {
+    let folder: TFolder = this.app.vault.getRoot();
+    const parts = path.split('/');
+    for (const [i, part] of parts.entries()) {
+      const name = part.toLowerCase();
+      const child = folder.children.find((c) => c.name.toLowerCase() === name);
+      if (i === parts.length - 1) {
+        return child instanceof TFile ? child : null;
+      }
+      if (!(child instanceof TFolder)) {
+        return null;
+      }
+      folder = child;
+    }
+    return null;
   }
 
   /**
