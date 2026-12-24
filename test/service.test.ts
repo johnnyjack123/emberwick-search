@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
+import './window-shim.ts';
+
 import { RUNTIME_CLIENT_NAME, SYNC_POLL_MS } from '../src/constants.ts';
 import { RuntimeClient } from '../src/runtime/client.ts';
 import { RpcCode, RuntimeError } from '../src/runtime/errors.ts';

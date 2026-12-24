@@ -445,10 +445,9 @@ export class SemanticPanel implements HoverParent {
       open(event);
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const sibling = event.key === 'ArrowDown' ? item.nextElementSibling : item.previousElementSibling;
-      if (sibling instanceof HTMLElement && sibling.hasClass(cls('hit'))) {
-        sibling.focus();
-      }
+      const hits = Array.from(this.resultsEl.querySelectorAll<HTMLElement>(`.${cls('hit')}`));
+      const index = hits.indexOf(item);
+      hits[event.key === 'ArrowDown' ? index + 1 : index - 1]?.focus();
     }
   }
 }

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
 
+import './window-shim.ts';
+
 import { ENV_RUNTIME_EXE, ENV_RUNTIME_PIPE, PROTOCOL_VERSION, RUNTIME_CLIENT_NAME } from '../src/constants.ts';
 import { RuntimeClient, type RuntimeClientOptions } from '../src/runtime/client.ts';
 import { RpcCode, RuntimeError } from '../src/runtime/errors.ts';

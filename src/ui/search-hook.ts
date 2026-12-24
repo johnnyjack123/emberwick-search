@@ -95,7 +95,7 @@ export class SearchViewHook {
   private readonly attachments = new Map<View, Attachment>();
   private readonly failed = new WeakSet<View>();
   private readonly retried = new WeakSet<View>();
-  private readonly timers = new Set<ReturnType<typeof setTimeout>>();
+  private readonly timers = new Set<number>();
   private readonly warned = new Set<string>();
   private readonly missing = new Set<string>();
   private eventRefs: EventRef[] = [];
@@ -143,7 +143,7 @@ export class SearchViewHook {
     }
     this.eventRefs = [];
     for (const timer of this.timers) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
     this.timers.clear();
     for (const attachment of this.attachments.values()) {
@@ -209,7 +209,7 @@ export class SearchViewHook {
     if (detection.parts === null && !this.retried.has(view)) {
       // A view that was just created may not have built its parts yet: look once more.
       this.retried.add(view);
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         this.timers.delete(timer);
         this.scan();
       }, RETRY_MS);

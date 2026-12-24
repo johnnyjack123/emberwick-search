@@ -29,7 +29,7 @@ export class QueryRunner<R> {
   private lastRaw: string | null = null;
   private current: string | null = null;
   private seq = 0;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
 
   /**
    * @param search - Runs one search; its promise may settle in any order.
@@ -73,7 +73,7 @@ export class QueryRunner<R> {
     const seq = this.invalidate();
     this.handlers.onQuery(query);
     if (query !== null) {
-      this.timer = setTimeout(() => this.run(seq), this.debounceMs);
+      this.timer = window.setTimeout(() => this.run(seq), this.debounceMs);
     }
   }
 
@@ -93,7 +93,7 @@ export class QueryRunner<R> {
   /** Makes every earlier search stale; returns the sequence number of the next one. */
   private invalidate(): number {
     if (this.timer !== null) {
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = null;
     }
     this.seq += 1;

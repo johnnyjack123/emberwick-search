@@ -52,7 +52,7 @@ export type NotificationHandler = (params: unknown) => void;
 interface Pending {
   resolve: (value: unknown) => void;
   reject: (error: RuntimeError) => void;
-  timer: ReturnType<typeof setTimeout>;
+  timer: number;
 }
 
 /** One pipe connection with its own ids and open calls. */
@@ -72,7 +72,7 @@ class Connection {
     }
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         if (this.pending.delete(id)) {
           reject(new RuntimeError('timeout', `${method} took longer than ${timeoutMs} ms`));
         }
@@ -86,7 +86,7 @@ class Connection {
   fail(error: RuntimeError): void {
     this.closed = true;
     for (const p of this.pending.values()) {
-      clearTimeout(p.timer);
+      window.clearTimeout(p.timer);
       p.reject(error);
     }
     this.pending.clear();
@@ -95,7 +95,7 @@ class Connection {
 
 /** Waits `ms` milliseconds. */
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 /** Opens the pipe once; rejects with Node's error (`ENOENT` when it does not exist). */
@@ -127,7 +127,7 @@ export class RuntimeClient {
   private readonly listeners = new Map<string, Set<NotificationHandler>>();
   private connection: Connection | null = null;
   private connecting: Promise<Connection> | null = null;
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: number | null = null;
   private disposed = false;
   private helloResult: unknown = null;
 
@@ -328,7 +328,7 @@ export class RuntimeClient {
       return;
     }
     connection.pending.delete(message.id);
-    clearTimeout(pending.timer);
+    window.clearTimeout(pending.timer);
     if (message.error !== undefined) {
       const { code, message: text, data } = message.error;
       pending.reject(
@@ -345,7 +345,7 @@ export class RuntimeClient {
     if (connection === null || connection.pending.size > 0 || this.connecting !== null) {
       return;
     }
-    this.idleTimer = setTimeout(() => {
+    this.idleTimer = window.setTimeout(() => {
       this.idleTimer = null;
       if (this.connection === connection && connection.pending.size === 0) {
         this.options.log?.('closing the idle connection');
@@ -356,7 +356,7 @@ export class RuntimeClient {
 
   private clearIdle(): void {
     if (this.idleTimer !== null) {
-      clearTimeout(this.idleTimer);
+      window.clearTimeout(this.idleTimer);
       this.idleTimer = null;
     }
   }

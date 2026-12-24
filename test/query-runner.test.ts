@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import './window-shim.ts';
+
 import { QueryRunner } from '../src/query-runner.ts';
 
 /** A promise with its resolve function exposed. */

@@ -115,7 +115,7 @@ export class SemanticService {
   private checkedAt = 0;
   private refreshing: Promise<ServiceState> | null = null;
   private watchers = 0;
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  private pollTimer: number | null = null;
   private disposed = false;
 
   /**
@@ -395,14 +395,14 @@ export class SemanticService {
       this.stopPolling();
       return;
     }
-    this.pollTimer ??= setInterval(() => {
+    this.pollTimer ??= window.setInterval(() => {
       void this.refreshStatus();
     }, SYNC_POLL_MS);
   }
 
   private stopPolling(): void {
     if (this.pollTimer !== null) {
-      clearInterval(this.pollTimer);
+      window.clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
   }
