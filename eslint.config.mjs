@@ -1,11 +1,13 @@
-// Obsidian's own lint rules, the ones the community directory's review runs, plus the
-// checks that are off by default but matter for a plugin not yet published.
+// Obsidian's lint rules in their latest version, plus checks that are off by default. The
+// community directory's review pins an older version: `npm run lint:scanner` runs that one
+// (tools/scanner-lint), `npm run lint` both.
 import { defineConfig, globalIgnores } from 'eslint/config';
 import obsidianmd from 'eslint-plugin-obsidianmd';
 
 export default defineConfig([
   // Build output and the Node build script are not plugin code.
-  globalIgnores(['node_modules', 'dist', 'main.js', 'esbuild.config.mjs']),
+  // The scanner's own lint setup lives in tools/ with its own versions.
+  globalIgnores(['node_modules', 'dist', 'main.js', 'esbuild.config.mjs', 'tools/**']),
   // recommended, plus the sentence-case check of the English locale module.
   ...obsidianmd.configs.recommendedWithLocalesEn,
   {

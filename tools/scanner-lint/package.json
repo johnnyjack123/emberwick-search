@@ -1,0 +1,10 @@
+{
+  "name": "obsidian-scanner-lint",
+  "private": true,
+  "description": "The lint versions of the Obsidian community directory's scanner, kept apart from the project's own.",
+  "dependencies": {
+    "eslint": "9.37.0",
+    "eslint-plugin-obsidianmd": "0.4.1",
+    "typescript-eslint": "8.61.1"
+  }
+}

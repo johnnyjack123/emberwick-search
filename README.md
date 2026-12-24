@@ -77,7 +77,7 @@ Until the plugin is in the community directory, install it by hand:
 ```sh
 npm install
 npm test        # unit tests and a fake runtime on a test pipe
-npm run lint    # Obsidian's lint rules, as the community review runs them
+npm run lint    # Obsidian's lint rules: the community review's pinned setup, then the latest
 npm run dev     # rebuild main.js on change
 ```
 

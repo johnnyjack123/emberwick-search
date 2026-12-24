@@ -9,7 +9,9 @@
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit && node esbuild.config.mjs production",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint .",
+    "lint": "npm run lint:scanner && npm run lint:latest",
+    "lint:scanner": "npm install --prefix tools/scanner-lint --no-audit --no-fund --loglevel=error && node -e \"require('node:fs').rmSync('node_modules/.cache/eslint-plugin-obsidianmd', { recursive: true, force: true })\" && npx --prefix tools/scanner-lint eslint --config tools/scanner-lint/eslint.config.mjs --max-warnings 0 --no-error-on-unmatched-pattern .",
+    "lint:latest": "eslint --max-warnings 0 .",
     "test": "node --test --test-concurrency=1 \"test/*.test.ts\""
   },
   "license": "MIT OR Apache-2.0",

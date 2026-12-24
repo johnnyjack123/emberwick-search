@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+# The community scanner installs its lint versions fresh, without a lockfile
+tools/scanner-lint/package-lock.json
 
 # Build output (released as an asset, never committed)
 main.js
