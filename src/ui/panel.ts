@@ -303,8 +303,9 @@ export class SemanticPanel implements HoverParent {
       this.renderProblem(state.problem, state.detail);
       return;
     }
-    const notShared =
-      outcome?.kind === 'not-shared' || (state.kind === 'ready' && state.vault.coverage === 'none' && outcome === null);
+    // The service's state is newer than a search's answer: right after sharing, the last
+    // answer still says "not shared".
+    const notShared = state.kind === 'ready' ? state.vault.coverage === 'none' : outcome?.kind === 'not-shared';
     if (notShared) {
       this.renderShare(snapshot, t('notShared'));
       return;
