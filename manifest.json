@@ -1,0 +1,9 @@
+{
+  "id": "emberwick-search",
+  "name": "Emberwick Search",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Adds semantic matches from the local Emberwick Runtime to the search pane: notes that match the meaning, not only the words.",
+  "author": "johnnyjack123",
+  "isDesktopOnly": true
+}

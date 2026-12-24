@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build output (released as an asset, never committed)
+main.js
+*.js.map
+dist/
+
+# Logs and caches
+*.log
+npm-debug.log*
+.eslintcache
+coverage/
+
+# Obsidian writes this next to an installed plugin
+data.json
+
+# Editor and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Secrets
+.env
+.env.*
